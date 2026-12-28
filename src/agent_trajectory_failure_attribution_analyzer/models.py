@@ -1,0 +1,72 @@
+from __future__ import annotations
+from dataclasses import dataclass, field
+from typing import Any
+
+@dataclass(frozen=True)
+class Step:
+    index:int
+    kind:str  # plan|tool_call|observation|finish
+    tool:str|None=None
+    arguments:dict[str,Any]=field(default_factory=dict)
+    observation:str=""
+    error:str|None=None
+    observation_age_seconds:float=0.0
+    addressed_error:bool=False
+    @classmethod
+    def from_dict(cls,d:dict[str,Any])->"Step":
+        return cls(index=int(d["index"]),kind=str(d["kind"]),tool=d.get("tool"),
+            arguments=dict(d.get("arguments") or {}),observation=str(d.get("observation") or ""),
+            error=d.get("error"),observation_age_seconds=float(d.get("observation_age_seconds") or 0),
+            addressed_error=bool(d.get("addressed_error",False)))
+    def to_dict(self)->dict[str,Any]:
+        return {"index":self.index,"kind":self.kind,"tool":self.tool,"arguments":self.arguments,
+        "observation":self.observation,"error":self.error,
+        "observation_age_seconds":self.observation_age_seconds,"addressed_error":self.addressed_error}
+
+@dataclass(frozen=True)
+class Trajectory:
+    task_id:str
+    goal:str
+    steps:tuple[Step,...]
+    success:bool
+    allowed_tools:tuple[str,...]=()
+    required_tools:tuple[str,...]=()
+    required_arguments:dict[str,tuple[str,...]]=field(default_factory=dict)
+    max_observation_age_seconds:float=300.0
+    @classmethod
+    def from_dict(cls,d:dict[str,Any])->"Trajectory":
+        return cls(task_id=str(d["task_id"]),goal=str(d.get("goal") or ""),
+            steps=tuple(Step.from_dict(s) for s in d["steps"]),success=bool(d["success"]),
+            allowed_tools=tuple(d.get("allowed_tools") or ()),required_tools=tuple(d.get("required_tools") or ()),
+            required_arguments={k:tuple(v) for k,v in (d.get("required_arguments") or {}).items()},
+            max_observation_age_seconds=float(d.get("max_observation_age_seconds") or 300))
+    def to_dict(self)->dict[str,Any]:
+        return {"task_id":self.task_id,"goal":self.goal,"success":self.success,
+        "allowed_tools":list(self.allowed_tools),"required_tools":list(self.required_tools),
+        "required_arguments":{k:list(v) for k,v in self.required_arguments.items()},
+        "max_observation_age_seconds":self.max_observation_age_seconds,
+        "steps":[s.to_dict() for s in self.steps]}
+
+@dataclass(frozen=True)
+class StepAttribution:
+    step_index:int
+    failure_types:tuple[str,...]
+    severity:float
+    counterfactual_success:bool
+    score:float
+    explanation:str
+    def to_dict(self)->dict[str,Any]:
+        return {"step_index":self.step_index,"failure_types":list(self.failure_types),
+        "severity":round(self.severity,4),"counterfactual_success":self.counterfactual_success,
+        "score":round(self.score,4),"explanation":self.explanation}
+
+@dataclass(frozen=True)
+class AttributionReport:
+    task_id:str
+    success:bool
+    attributed_step:int|None
+    attributions:tuple[StepAttribution,...]
+    method:str="counterfactual_ablation"
+    def to_dict(self)->dict[str,Any]:
+        return {"task_id":self.task_id,"success":self.success,"attributed_step":self.attributed_step,
+        "method":self.method,"attributions":[a.to_dict() for a in self.attributions]}
