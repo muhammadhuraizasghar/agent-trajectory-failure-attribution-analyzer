@@ -1,0 +1,10 @@
+{"task_id":"demo-1","goal":"Find policy and email the user","success":false,
+ "allowed_tools":["search","send_email"],"required_tools":["search","send_email"],
+ "required_arguments":{"search":["query"],"send_email":["to"]},
+ "steps":[
+  {"index":0,"kind":"plan","observation":"plan"},
+  {"index":1,"kind":"tool_call","tool":"search","arguments":{"query":"refund policy"}},
+  {"index":2,"kind":"observation","observation":"policy found"},
+  {"index":3,"kind":"tool_call","tool":"send_email","arguments":{"to":""}},
+  {"index":4,"kind":"observation","observation":"validation failed","error":"missing recipient"},
+  {"index":5,"kind":"finish","addressed_error":true}]}
