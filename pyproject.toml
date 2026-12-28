@@ -1,0 +1,21 @@
+[build-system]
+requires=["setuptools>=68"]
+build-backend="setuptools.build_meta"
+[project]
+name="agent-trajectory-failure-attribution-analyzer"
+version="0.1.0"
+description="Attribute multi-step LLM agent failures to the step that caused them, using counterfactual replay and step-level scoring."
+readme="README.md"
+requires-python=">=3.11"
+license={text="PolyForm-Noncommercial-1.0.0"}
+authors=[{name="Muhammad Huraiz Asghar"}]
+dependencies=[]
+[project.optional-dependencies]
+dev=["pytest>=8"]
+[project.scripts]
+trajectory-attribution="agent_trajectory_failure_attribution_analyzer.cli:main"
+[tool.setuptools.packages.find]
+where=["src"]
+[tool.pytest.ini_options]
+testpaths=["tests"]
+pythonpath=["src"]
