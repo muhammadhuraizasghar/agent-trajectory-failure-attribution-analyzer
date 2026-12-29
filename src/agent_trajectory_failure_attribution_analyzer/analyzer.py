@@ -1,7 +1,7 @@
 from __future__ import annotations
 from dataclasses import replace
 from .models import AttributionReport, Step, StepAttribution, Trajectory
-from .taxonomy import failure_types, severity
+from .taxonomy import failure_types, is_missing_argument, severity
 
 def _corrected(traj:Trajectory,step:Step)->Step:
     """Oracle correction used for counterfactual replay of one step."""
@@ -12,7 +12,7 @@ def _corrected(traj:Trajectory,step:Step)->Step:
     if tool:
         for k in traj.required_arguments.get(tool,()): args.setdefault(k,"corrected")
         for k in list(args):
-            if not args[k]: args[k]="corrected"
+            if is_missing_argument(args[k]): args[k]="corrected"
     kind=step.kind
     if kind=="finish":
         used={s.tool for s in traj.steps if s.index<step.index and s.kind=="tool_call"}
