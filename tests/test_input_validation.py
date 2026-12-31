@@ -58,5 +58,40 @@ class StringArrayFields(unittest.TestCase):
         self.assertEqual(traj.required_arguments, {})
 
 
+class StepIndexesAndAges(unittest.TestCase):
+    def test_duplicate_step_index_rejected(self):
+        steps = [
+            {"index": 0, "kind": "plan"},
+            {"index": 0, "kind": "finish"},
+        ]
+        with self.assertRaisesRegex(ValueError, "duplicate step index 0"):
+            Trajectory.from_dict(base(steps=steps))
+
+    def test_nan_max_observation_age_rejected(self):
+        with self.assertRaisesRegex(ValueError, "max_observation_age_seconds"):
+            Trajectory.from_dict(base(max_observation_age_seconds=float("nan")))
+
+    def test_infinite_max_observation_age_rejected(self):
+        with self.assertRaisesRegex(ValueError, "max_observation_age_seconds"):
+            Trajectory.from_dict(base(max_observation_age_seconds=float("inf")))
+
+    def test_negative_step_observation_age_rejected(self):
+        steps = [{"index": 0, "kind": "observation", "observation_age_seconds": -5}]
+        with self.assertRaisesRegex(ValueError, "observation_age_seconds"):
+            Trajectory.from_dict(base(steps=steps))
+
+    def test_nan_step_observation_age_rejected(self):
+        steps = [{"index": 0, "kind": "observation",
+                  "observation_age_seconds": float("nan")}]
+        with self.assertRaisesRegex(ValueError, "observation_age_seconds"):
+            Trajectory.from_dict(base(steps=steps))
+
+    def test_zero_ages_still_load(self):
+        steps = [{"index": 0, "kind": "observation", "observation_age_seconds": 0}]
+        traj = Trajectory.from_dict(base(steps=steps, max_observation_age_seconds=0))
+        self.assertEqual(traj.max_observation_age_seconds, 0.0)
+        self.assertEqual(traj.steps[0].observation_age_seconds, 0.0)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,5 @@
 from __future__ import annotations
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -14,9 +15,16 @@ class Step:
     addressed_error:bool=False
     @classmethod
     def from_dict(cls,d:dict[str,Any])->"Step":
+        age=float(d.get("observation_age_seconds") or 0)
+        # A NaN age compares false against every budget, so a stale
+        # observation recorded with a broken clock would look fresh.
+        if not math.isfinite(age) or age<0:
+            raise ValueError(
+                f"step {d.get('index')}: observation_age_seconds must be a "
+                f"finite number >= 0, got {age}")
         return cls(index=int(d["index"]),kind=str(d["kind"]),tool=d.get("tool"),
             arguments=dict(d.get("arguments") or {}),observation=str(d.get("observation") or ""),
-            error=d.get("error"),observation_age_seconds=float(d.get("observation_age_seconds") or 0),
+            error=d.get("error"),observation_age_seconds=age,
             addressed_error=bool(d.get("addressed_error",False)))
     def to_dict(self)->dict[str,Any]:
         return {"index":self.index,"kind":self.kind,"tool":self.tool,"arguments":self.arguments,
@@ -65,10 +73,19 @@ class Trajectory:
         # `or 300` here silently replaced a deliberate 0 with 300.
         raw_max_age=d.get("max_observation_age_seconds")
         max_age=300.0 if raw_max_age is None else float(raw_max_age)
-        if max_age<0:
-            raise ValueError(f"max_observation_age_seconds must be >= 0, got {max_age}")
+        if not math.isfinite(max_age) or max_age<0:
+            raise ValueError(f"max_observation_age_seconds must be a finite number >= 0, got {max_age}")
+        steps=tuple(Step.from_dict(s) for s in d["steps"])
+        # Attribution, ordering and the counterfactual correction all key
+        # on step index. Two steps sharing one index would be corrected
+        # together in replay and reported as a single ambiguous position.
+        seen=set()
+        for step in steps:
+            if step.index in seen:
+                raise ValueError(f"duplicate step index {step.index}: indexes must be unique")
+            seen.add(step.index)
         return cls(task_id=str(d["task_id"]),goal=str(d.get("goal") or ""),
-            steps=tuple(Step.from_dict(s) for s in d["steps"]),success=bool(d["success"]),
+            steps=steps,success=bool(d["success"]),
             allowed_tools=_string_tuple(d.get("allowed_tools"),"allowed_tools"),
             required_tools=_string_tuple(d.get("required_tools"),"required_tools"),
             required_arguments=_required_arguments(d.get("required_arguments")),
