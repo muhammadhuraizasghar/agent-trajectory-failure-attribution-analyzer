@@ -23,6 +23,31 @@ class Step:
         "observation":self.observation,"error":self.error,
         "observation_age_seconds":self.observation_age_seconds,"addressed_error":self.addressed_error}
 
+def _string_tuple(value:Any,field:str)->tuple[str,...]:
+    """Parse a JSON string array, rejecting a bare string.
+
+    ``tuple("send_email")`` is a tuple of single characters, so a trace
+    that writes ``"allowed_tools": "send_email"`` instead of a list used
+    to load without error and then flag every real tool as wrong_tool.
+    Fail loudly at load time instead of attributing against a contract
+    nobody declared.
+    """
+    if value is None:
+        return ()
+    if isinstance(value,str) or not isinstance(value,(list,tuple)):
+        raise ValueError(f"{field} must be an array of strings, got {type(value).__name__}")
+    if not all(isinstance(item,str) for item in value):
+        raise ValueError(f"{field} must contain only strings")
+    return tuple(value)
+
+def _required_arguments(value:Any)->dict[str,tuple[str,...]]:
+    if value is None:
+        return {}
+    if not isinstance(value,dict):
+        raise ValueError(f"required_arguments must be an object, got {type(value).__name__}")
+    return {str(tool):_string_tuple(args,f"required_arguments[{tool!r}]")
+            for tool,args in value.items()}
+
 @dataclass(frozen=True)
 class Trajectory:
     task_id:str
@@ -44,8 +69,9 @@ class Trajectory:
             raise ValueError(f"max_observation_age_seconds must be >= 0, got {max_age}")
         return cls(task_id=str(d["task_id"]),goal=str(d.get("goal") or ""),
             steps=tuple(Step.from_dict(s) for s in d["steps"]),success=bool(d["success"]),
-            allowed_tools=tuple(d.get("allowed_tools") or ()),required_tools=tuple(d.get("required_tools") or ()),
-            required_arguments={k:tuple(v) for k,v in (d.get("required_arguments") or {}).items()},
+            allowed_tools=_string_tuple(d.get("allowed_tools"),"allowed_tools"),
+            required_tools=_string_tuple(d.get("required_tools"),"required_tools"),
+            required_arguments=_required_arguments(d.get("required_arguments")),
             max_observation_age_seconds=max_age)
     def to_dict(self)->dict[str,Any]:
         return {"task_id":self.task_id,"goal":self.goal,"success":self.success,
