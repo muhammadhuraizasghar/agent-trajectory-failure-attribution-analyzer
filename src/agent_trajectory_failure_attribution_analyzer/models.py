@@ -74,6 +74,19 @@ class AttributionReport:
     attributed_step:int|None
     attributions:tuple[StepAttribution,...]
     method:str="counterfactual_ablation"
+    @property
+    def failure_type_counts(self)->dict[str,int]:
+        """How many steps carry each failure type, most frequent first.
+
+        Pipelines triaging many trajectories need the shape of a failure at
+        a glance without walking every attribution. Ties break by type name
+        so the output is deterministic.
+        """
+        counts:dict[str,int]={}
+        for a in self.attributions:
+            for t in a.failure_types: counts[t]=counts.get(t,0)+1
+        return dict(sorted(counts.items(),key=lambda kv:(-kv[1],kv[0])))
     def to_dict(self)->dict[str,Any]:
         return {"task_id":self.task_id,"success":self.success,"attributed_step":self.attributed_step,
-        "method":self.method,"attributions":[a.to_dict() for a in self.attributions]}
+        "method":self.method,"failure_type_counts":self.failure_type_counts,
+        "attributions":[a.to_dict() for a in self.attributions]}
