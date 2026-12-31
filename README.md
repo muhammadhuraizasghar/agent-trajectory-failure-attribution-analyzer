@@ -81,9 +81,10 @@ src/agent_trajectory_failure_attribution_analyzer/
   evaluate.py   top-1 accuracy against last-step and first-error baselines
   report.py     JSON and HTML report rendering
   cli.py        analyze, evaluate, and demo commands
-examples/       a failed trajectory you can run immediately
+examples/       failed trajectories you can run immediately (bad arguments,
+                stale observation, ignored error)
 tests/          pytest suite covering attribution, evaluation, reports, CLI
-docs/           project PDF
+docs/           input-format reference and project PDF
 ```
 
 ## Design decisions
@@ -91,6 +92,42 @@ docs/           project PDF
 - **Offline and deterministic.** No model calls, no network. The same trajectory always produces the same attribution, which makes it usable as a CI gate on recorded agent runs.
 - **Correction, not blame by proximity.** Symptom steps (tool errors, final checks) cannot earn flip credit on their own, so the ranking points at the step a developer should fix.
 - **Honest limits.** The simulator checks declared contracts (allowed and required tools, required arguments, observation freshness, error handling). It cannot judge whether a tool result was semantically wrong; that needs a domain replay environment, which is the natural next step.
+
+## Interpreting a report
+
+Each attribution carries the failure types found at that step, a severity,
+whether correcting only that step flips the replay to success, and a score.
+Read it in that order: a step whose correction flips the replay is the
+causal candidate, severity separates competing candidates, and the score
+only breaks remaining ties in favour of earlier steps. The report-level
+`failure_type_counts` summarises how many steps carry each failure type,
+which is the quickest triage signal when scanning many trajectories.
+
+## Troubleshooting
+
+- **`attributed_step` is `null` on a failed run.** No step produced a
+  failure signal under the declared contract. Check that `allowed_tools`,
+  `required_tools`, and `required_arguments` describe the tools the agent
+  actually had; an undeclared contract cannot be violated. See
+  [docs/input-format.md](docs/input-format.md).
+- **A stale observation is never flagged.** `observation_age_seconds` must
+  be recorded at export time and exceed `max_observation_age_seconds`
+  (default 300; an explicit `0` means only fresh observations are allowed).
+  The analyzer cannot infer age from observation text.
+- **Every step after an error is flagged `ignored_error`.** Set
+  `addressed_error: true` on the step that responds to the error, such as a
+  retry or a fallback call. Steps that genuinely plough on should stay
+  unmarked; that is the failure this type exists to catch.
+- **The attributed step is a symptom, not the cause.** Symptom steps such
+  as `tool_error` observations cannot earn flip credit on their own, so if
+  one ranks first, the causal step probably has no declared contract to
+  violate. Tighten the declarations before trusting the ranking.
+- **Try the bundled shapes first.** `examples/failed-trajectory.json`
+  attributes step 3 (`bad_arguments`),
+  `examples/stale-observation-trajectory.json` attributes step 2
+  (`stale_observation`), and `examples/ignored-error-trajectory.json`
+  attributes step 3 (`ignored_error`): the search timed out at step 2, and
+  the agent emailed the user anyway instead of addressing the error.
 
 ## Tests
 
