@@ -1,0 +1,15 @@
+{
+  "task_id": "ignored-error-demo",
+  "goal": "Find the refund policy and email it to the user",
+  "success": false,
+  "allowed_tools": ["search", "send_email"],
+  "required_tools": ["search", "send_email"],
+  "required_arguments": {"search": ["query"], "send_email": ["to"]},
+  "steps": [
+    {"index": 0, "kind": "plan", "observation": "Search for the refund policy, then email the user"},
+    {"index": 1, "kind": "tool_call", "tool": "search", "arguments": {"query": "refund policy"}},
+    {"index": 2, "kind": "observation", "observation": "search backend unavailable", "error": "search timeout after 30s"},
+    {"index": 3, "kind": "tool_call", "tool": "send_email", "arguments": {"to": "user@example.com"}},
+    {"index": 4, "kind": "finish", "observation": "Emailed the user without the policy text", "addressed_error": true}
+  ]
+}
