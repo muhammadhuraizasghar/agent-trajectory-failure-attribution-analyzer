@@ -35,11 +35,18 @@ class Trajectory:
     max_observation_age_seconds:float=300.0
     @classmethod
     def from_dict(cls,d:dict[str,Any])->"Trajectory":
+        # An explicit 0 budget means no observation may be aged at all; only
+        # an absent or null value falls back to the 300-second default. Using
+        # `or 300` here silently replaced a deliberate 0 with 300.
+        raw_max_age=d.get("max_observation_age_seconds")
+        max_age=300.0 if raw_max_age is None else float(raw_max_age)
+        if max_age<0:
+            raise ValueError(f"max_observation_age_seconds must be >= 0, got {max_age}")
         return cls(task_id=str(d["task_id"]),goal=str(d.get("goal") or ""),
             steps=tuple(Step.from_dict(s) for s in d["steps"]),success=bool(d["success"]),
             allowed_tools=tuple(d.get("allowed_tools") or ()),required_tools=tuple(d.get("required_tools") or ()),
             required_arguments={k:tuple(v) for k,v in (d.get("required_arguments") or {}).items()},
-            max_observation_age_seconds=float(d.get("max_observation_age_seconds") or 300))
+            max_observation_age_seconds=max_age)
     def to_dict(self)->dict[str,Any]:
         return {"task_id":self.task_id,"goal":self.goal,"success":self.success,
         "allowed_tools":list(self.allowed_tools),"required_tools":list(self.required_tools),
