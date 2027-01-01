@@ -50,3 +50,22 @@ framework:
 - `observation_age_seconds` must be recorded at export time. The analyzer
   cannot infer staleness from the observation text, so a trace without ages
   can never produce a `stale_observation` attribution.
+
+## Validation at load time
+
+The loader rejects malformed contracts instead of guessing, because a
+silently misread declaration produces confident but wrong attributions:
+
+- `allowed_tools`, `required_tools`, and each `required_arguments` value
+  must be arrays of strings. A bare string such as
+  `"allowed_tools": "send_email"` is an error, not a one-tool list.
+- Step `index` values must be unique. Attribution, ordering, and the
+  counterfactual correction all key on the index, so two steps sharing
+  one would be corrected together and reported as one position.
+- `observation_age_seconds` and `max_observation_age_seconds` must be
+  finite numbers greater than or equal to 0. A `NaN` age would compare
+  false against every budget and make a stale observation look fresh.
+
+Through the CLI these failures print one `error: ...` line to stderr and
+exit with code 2, the same as a missing file or invalid JSON, so a
+pipeline can tell bad input apart from a completed analysis.
