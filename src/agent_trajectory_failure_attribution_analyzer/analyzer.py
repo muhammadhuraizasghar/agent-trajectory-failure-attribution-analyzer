@@ -32,14 +32,19 @@ def simulate_success(traj:Trajectory)->bool:
 def analyze_trajectory(traj:Trajectory)->AttributionReport:
     attrs=[]
     n=max(len(traj.steps),1)
-    for step in traj.steps:
+    # Rank by position in the step list, not by raw index: indexes are
+    # caller-chosen labels (100, 101, ... in logs sliced from a longer
+    # run), and index/n turned negative for sparse labels, which made
+    # every score negative and hid the attribution entirely.
+    ordered=sorted(traj.steps,key=lambda s:s.index)
+    for rank,step in enumerate(ordered):
         types=failure_types(traj,step)
         sev=severity(types)
         corrected=replace(traj,steps=tuple(_corrected(traj,s) if s.index==step.index else s for s in traj.steps))
         cf=simulate_success(corrected)
         flip=1.0 if (cf and not traj.success and any(t!="tool_error" for t in types)) else 0.0
         # Earlier causal steps outrank downstream symptoms with equal severity.
-        position=1.0-(step.index/max(n,1))*0.15
+        position=1.0-(rank/max(n,1))*0.15
         score=(flip*2.0+sev)*position if types else 0.0
         expl=("No failure signal at this step." if not types else
               f"{', '.join(types)} at step {step.index}; correcting only this step "
