@@ -17,8 +17,12 @@ def failure_types(traj:Trajectory,step:Step)->tuple[str,...]:
         if any(is_missing_argument(step.arguments.get(k)) for k in req): out.append("bad_arguments")
     if step.observation_age_seconds>traj.max_observation_age_seconds:
         out.append("stale_observation")
-    prev=[s for s in traj.steps if s.index<step.index and s.error]
-    if prev and not step.addressed_error and step.kind in ("tool_call","finish"):
+    # An error counts as ignored only if nobody addressed it before this
+    # step. Checking for any earlier error flagged every later step even
+    # after an intervening step had handled the failure.
+    unaddressed=[s for s in traj.steps if s.index<step.index and s.error and not any(
+        s.index<other.index<step.index and other.addressed_error for other in traj.steps)]
+    if unaddressed and not step.addressed_error and step.kind in ("tool_call","finish"):
         out.append("ignored_error")
     if step.kind=="finish":
         used={s.tool for s in traj.steps if s.index<step.index and s.kind=="tool_call"}
