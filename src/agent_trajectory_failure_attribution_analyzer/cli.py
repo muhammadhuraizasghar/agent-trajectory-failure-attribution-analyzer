@@ -23,6 +23,10 @@ def main(argv:list[str]|None=None)->int:
         traj=Trajectory.from_dict(json.loads(Path(args.file).read_text()))
     except FileNotFoundError:
         print(f"error: no such file: {args.file}",file=sys.stderr); return 2
+    except (IsADirectoryError,PermissionError,UnicodeDecodeError) as exc:
+        # A directory path, an unreadable file, or non-UTF-8 bytes are
+        # the same class of user input error as a missing file.
+        print(f"error: cannot read {args.file}: {exc}",file=sys.stderr); return 2
     except json.JSONDecodeError as exc:
         print(f"error: {args.file} is not valid JSON: {exc}",file=sys.stderr); return 2
     except (KeyError,TypeError,ValueError) as exc:
@@ -32,7 +36,11 @@ def main(argv:list[str]|None=None)->int:
         print(f"error: {exc}",file=sys.stderr); return 2
     report=analyze_trajectory(traj)
     text=to_html(report) if args.format=="html" else to_json(report)
-    if args.out: Path(args.out).write_text(text)
+    if args.out:
+        try:
+            Path(args.out).write_text(text)
+        except OSError as exc:
+            print(f"error: cannot write {args.out}: {exc}",file=sys.stderr); return 2
     else: print(text)
     return 0
 if __name__=="__main__": sys.exit(main())
