@@ -3,6 +3,18 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
+def _boolean(value:Any,field:str)->bool:
+    """Parse a JSON boolean strictly.
+
+    ``bool("false")`` is True, so a trace exporter that stringifies
+    booleans turned a failed run into a successful one and marked
+    every error as addressed. Reject anything that is not a boolean
+    instead of guessing.
+    """
+    if not isinstance(value,bool):
+        raise ValueError(f"{field} must be a boolean, got {value!r}")
+    return value
+
 @dataclass(frozen=True)
 class Step:
     index:int
@@ -25,7 +37,7 @@ class Step:
         return cls(index=int(d["index"]),kind=str(d["kind"]),tool=d.get("tool"),
             arguments=dict(d.get("arguments") or {}),observation=str(d.get("observation") or ""),
             error=d.get("error"),observation_age_seconds=age,
-            addressed_error=bool(d.get("addressed_error",False)))
+            addressed_error=_boolean(d.get("addressed_error",False),"addressed_error"))
     def to_dict(self)->dict[str,Any]:
         return {"index":self.index,"kind":self.kind,"tool":self.tool,"arguments":self.arguments,
         "observation":self.observation,"error":self.error,
@@ -85,7 +97,7 @@ class Trajectory:
                 raise ValueError(f"duplicate step index {step.index}: indexes must be unique")
             seen.add(step.index)
         return cls(task_id=str(d["task_id"]),goal=str(d.get("goal") or ""),
-            steps=steps,success=bool(d["success"]),
+            steps=steps,success=_boolean(d["success"],"success"),
             allowed_tools=_string_tuple(d.get("allowed_tools"),"allowed_tools"),
             required_tools=_string_tuple(d.get("required_tools"),"required_tools"),
             required_arguments=_required_arguments(d.get("required_arguments")),
