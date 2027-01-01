@@ -6,8 +6,10 @@ def is_missing_argument(value:object)->bool:
 
     Falsy values such as 0 and False are deliberate arguments (a limit of
     zero, a disabled flag), not omissions, and must not be flagged.
+    Whitespace-only text is an omission, though: a recipient of "   "
+    fails downstream exactly like an empty string.
     """
-    return value is None or (isinstance(value,str) and not value)
+    return value is None or (isinstance(value,str) and not value.strip())
 def failure_types(traj:Trajectory,step:Step)->tuple[str,...]:
     out=[]
     if step.kind=="tool_call" and traj.allowed_tools and step.tool not in traj.allowed_tools:
