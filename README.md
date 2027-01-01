@@ -116,8 +116,13 @@ which is the quickest triage signal when scanning many trajectories.
   The analyzer cannot infer age from observation text.
 - **Every step after an error is flagged `ignored_error`.** Set
   `addressed_error: true` on the step that responds to the error, such as a
-  retry or a fallback call. Steps that genuinely plough on should stay
-  unmarked; that is the failure this type exists to catch.
+  retry or a fallback call. Later steps are then clear until a new error
+  goes unaddressed. Steps that genuinely plough on should stay unmarked;
+  that is the failure this type exists to catch.
+- **Boolean fields are rejected at load time.** `success` and
+  `addressed_error` must be JSON booleans. Exporters that stringify them
+  (`"false"`) fail loudly instead of silently flipping a failed run to
+  success, so fix the exporter rather than the trajectory.
 - **The attributed step is a symptom, not the cause.** Symptom steps such
   as `tool_error` observations cannot earn flip credit on their own, so if
   one ranks first, the causal step probably has no declared contract to
